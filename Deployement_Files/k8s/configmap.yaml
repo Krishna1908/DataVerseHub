@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mdm-config
+  namespace: mdm-platform
+data:
+  NODE_ENV: "production"
+  PORT: "5000"
+  # Database connection will be set via secret
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mdm-secrets
+  namespace: mdm-platform
+type: Opaque
+stringData:
+  DATABASE_URL: "postgresql://mdm_user:mdm_password@postgres-service:5432/mdm_platform"
+  SESSION_SECRET: "your-super-secret-session-key-change-in-production"
+  POSTGRES_USER: "mdm_user"
+  POSTGRES_PASSWORD: "mdm_password"
+  POSTGRES_DB: "mdm_platform"

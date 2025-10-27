@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mdm-app
+  namespace: mdm-platform
+  labels:
+    app: mdm-app
+    component: application
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: mdm-app
+  template:
+    metadata:
+      labels:
+        app: mdm-app
+        component: application
+    spec:
+      containers:
+      - name: mdm-app
+        image: mdm-platform:latest
+        ports:
+        - containerPort: 5000
+        env:
+        - name: NODE_ENV
+          valueFrom:
+            configMapKeyRef:
+              name: mdm-config
+              key: NODE_ENV
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              name: mdm-config
+              key: PORT
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: mdm-secrets
+              key: DATABASE_URL
+        - name: SESSION_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: mdm-secrets
+              key: SESSION_SECRET
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 5000
+          initialDelaySeconds: 30
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 5000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+      # NOTE: Database migrations should be handled in CI/CD pipeline
+      # before deployment, not in initContainers for production stability
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mdm-app-service
+  namespace: mdm-platform
+  labels:
+    app: mdm-app
+spec:
+  selector:
+    app: mdm-app
+  ports:
+  - port: 80
+    targetPort: 5000
+    protocol: TCP
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mdm-app-ingress
+  namespace: mdm-platform
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  tls:
+  - hosts:
+    - mdm.yourdomain.com # Replace with your domain
+    secretName: mdm-tls
+  rules:
+  - host: mdm.yourdomain.com # Replace with your domain
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: mdm-app-service
+            port:
+              number: 80
